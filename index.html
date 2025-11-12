@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hexy Birthday Paradox</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 800px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            margin-left: 50px;
+            font-size: 0.9em;
+        }
+
+        .input-group {
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            color: #555;
+            margin-bottom: 8px;
+            font-weight: 500;
+            font-size: 0.95em;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: all 0.3s ease;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        input.computed {
+            color: #999;
+            font-style: italic;
+        }
+
+        input.user-input {
+            color: #000;
+            font-style: normal;
+        }
+
+        .result {
+            margin-top: 30px;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 10px;
+            color: white;
+            text-align: center;
+        }
+
+        .result-value {
+            font-size: 2em;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .result-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        .info {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            font-size: 0.85em;
+            color: #666;
+            line-height: 1.6;
+        }
+
+        .error {
+            color: #e74c3c;
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+
+        .chart-container {
+            margin-top: 30px;
+            position: relative;
+            height: 400px;
+            width: 100%;
+        }
+
+        .chart-help {
+            margin-top: 10px;
+            font-size: 0.85em;
+            color: #666;
+            text-align: center;
+        }
+
+        .chart-reset-btn {
+            margin-top: 10px;
+            padding: 8px 16px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: background 0.3s ease;
+        }
+
+        .chart-reset-btn:hover {
+            background: #5568d3;
+        }
+
+        .chart-controls {
+            text-align: center;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎂 Hexy Birthday Paradox Calculator</h1>
+        <p class="subtitle">When using hex ids, what is the chance of a collision?</p>
+
+        <div class="input-group">
+            <label for="hexLength">Hex Length (characters)</label>
+            <input type="number" id="hexLength" min="1" step="1" placeholder="e.g., 8">
+        </div>
+
+        <div class="input-group">
+            <label for="combinations">Number of Samples (number of hashes/values generated)</label>
+            <input type="text" id="combinations" placeholder="e.g., 77,163">
+        </div>
+
+        <div class="input-group">
+            <label for="collisionPercent">Collision Percentage (%)</label>
+            <input type="number" id="collisionPercent" min="0" max="100" step="0.01" placeholder="e.g., 50">
+        </div>
+
+        <div id="error" class="error"></div>
+
+        <div id="result" class="result" style="display: none;">
+            <div class="result-label">Calculated Value</div>
+            <div class="result-value" id="resultValue"></div>
+            <div class="result-label" id="resultLabel"></div>
+        </div>
+
+        <div id="chartContainer" class="chart-container" style="display: none;">
+            <canvas id="chartCanvas"></canvas>
+            <div class="chart-controls">
+                <button id="chartResetBtn" class="chart-reset-btn">Reset Zoom</button>
+                <div class="chart-help">Scroll to zoom • Drag to select box • Shift+drag to pan • Double-click to reset</div>
+            </div>
+        </div>
+
+        <div class="info" style="margin-top: 120px;">
+            <strong>How it works:</strong> The birthday paradox formula calculates the probability of collision: 
+            P ≈ 1 - e^(-n²/(2×N)), where n is the number of samples, N is the total possible values (16^L), and P is the collision probability.
+            For hex strings, N = 16^L where L is the hex length in characters.
+        </div>
+
+        <div class="info" style="margin-top: 15px;">
+            <strong>Acceptable Collision Percentages by Application:</strong>
+            <ul style="margin-top: 8px; padding-left: 20px; line-height: 1.8;">
+                <li><strong>&lt; 0.0001%</strong> (1 in 1M) - Cryptographic/security applications (hash functions, password hashing, digital signatures)</li>
+                <li><strong>&lt; 0.01%</strong> (1 in 10K) - Data integrity/checksums (file verification, data deduplication)</li>
+                <li><strong>&lt; 1%</strong> - General-purpose hashing (hash tables, caching, load balancing)</li>
+                <li><strong>&lt; 10%</strong> - Non-critical applications (analytics, sampling, approximate matching)</li>
+            </ul>
+            <div style="margin-top: 8px; font-size: 0.9em; color: #555;">
+                <strong>Note:</strong> 50% is the theoretical threshold where collisions become likely (birthday paradox). For most production systems, aim for &lt; 1%.
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const hexLengthInput = document.getElementById('hexLength');
+        const combinationsInput = document.getElementById('combinations');
+        const collisionPercentInput = document.getElementById('collisionPercent');
+        const errorDiv = document.getElementById('error');
+        const resultDiv = document.getElementById('result');
+        const resultValue = document.getElementById('resultValue');
+        const resultLabel = document.getElementById('resultLabel');
+        const chartContainer = document.getElementById('chartContainer');
+        const chartCanvas = document.getElementById('chartCanvas');
+        const chartResetBtn = document.getElementById('chartResetBtn');
+
+        let inputs = [hexLengthInput, combinationsInput, collisionPercentInput];
+        let lastCalculated = null;
+        let updatingFromURL = false;
+        let isCalculating = false;
+        let lastModified = [null, null]; // Track the two most recently modified inputs (by index)
+        let chart = null;
+        let computedInputs = new Set(); // Track which inputs have computed values
+        let inputTimestamps = [null, null, null]; // Track when each input was last modified by user
+
+        function formatNumberWithCommas(num) {
+            return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        }
+
+        function parseNumberFromCommas(str) {
+            return str.replace(/,/g, '');
+        }
+
+        function clearError() {
+            errorDiv.textContent = '';
+        }
+
+        function showError(message) {
+            errorDiv.textContent = message;
+            resultDiv.style.display = 'none';
+            chartContainer.style.display = 'none';
+            if (chart) {
+                chart.destroy();
+                chart = null;
+            }
+        }
+
+        function destroyChart() {
+            if (chart) {
+                chart.destroy();
+                chart = null;
+            }
+            chartContainer.style.display = 'none';
+        }
+
+        function createChart(xLabel, yLabel, xData, yData, xValue, yValue) {
+            destroyChart();
+            
+            const ctx = chartCanvas.getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: xData,
+                    datasets: [{
+                        label: yLabel,
+                        data: yData,
+                        borderColor: 'rgb(102, 126, 234)',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        tension: 0.4,
+                        pointRadius: 0,
+                        pointHoverRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: `${yLabel} vs ${xLabel}`,
+                            font: {
+                                size: 16,
+                                weight: 'bold'
+                            }
+                        },
+                        legend: {
+                            display: true
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        },
+                        zoom: {
+                            zoom: {
+                                wheel: {
+                                    enabled: true,
+                                    speed: 0.1
+                                },
+                                pinch: {
+                                    enabled: true
+                                },
+                                drag: {
+                                    enabled: true,
+                                    modifierKey: null
+                                },
+                                mode: 'xy',
+                                limits: {
+                                    x: { min: 'original', max: 'original' },
+                                    y: { min: 'original', max: 'original' }
+                                }
+                            },
+                            pan: {
+                                enabled: true,
+                                mode: 'xy',
+                                modifierKey: 'shift',
+                                limits: {
+                                    x: { min: 'original', max: 'original' },
+                                    y: { min: 'original', max: 'original' }
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: xLabel
+                            },
+                            min: 0,
+                            ticks: {
+                                callback: function(value) {
+                                    if (typeof value === 'number') {
+                                        if (value >= 1000000) return (value / 1000000).toFixed(1) + 'M';
+                                        if (value >= 1000) return (value / 1000).toFixed(1) + 'K';
+                                        return value.toFixed(0);
+                                    }
+                                    return value;
+                                }
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: yLabel
+                            },
+                            min: 0
+                        }
+                    }
+                }
+            });
+            
+            chartContainer.style.display = 'block';
+            
+            // Add reset button functionality
+            if (chartResetBtn) {
+                chartResetBtn.onclick = () => {
+                    if (chart) {
+                        chart.resetZoom();
+                    }
+                };
+            }
+        }
+
+        function updateInputStyle(inputIndex, isComputed) {
+            const input = inputs[inputIndex];
+            if (isComputed) {
+                input.classList.remove('user-input');
+                input.classList.add('computed');
+                computedInputs.add(inputIndex);
+            } else {
+                input.classList.remove('computed');
+                input.classList.add('user-input');
+                computedInputs.delete(inputIndex);
+            }
+        }
+
+        function updateURL() {
+            if (updatingFromURL) return;
+            
+            const params = new URLSearchParams();
+            const hexLength = hexLengthInput.value;
+            const numSamples = combinationsInput.value;
+            const collisionPercent = collisionPercentInput.value;
+            
+            // Only include user-input fields, not computed ones
+            if (hexLength && !computedInputs.has(0)) {
+                params.set('hex', hexLength);
+            }
+            if (numSamples && !computedInputs.has(1)) {
+                params.set('sample', numSamples);
+            }
+            if (collisionPercent && !computedInputs.has(2)) {
+                params.set('collisionPct', collisionPercent);
+            }
+            
+            const newURL = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+            window.history.replaceState({}, '', newURL);
+        }
+
+        function readURLParams() {
+            const params = new URLSearchParams(window.location.search);
+            updatingFromURL = true;
+            
+            const hex = params.get('hex');
+            const sample = params.get('sample');
+            const collisionPct = params.get('collisionPct');
+            
+            let baseTime = Date.now();
+            if (hex) {
+                hexLengthInput.value = hex;
+                updateInputStyle(0, false);
+                inputTimestamps[0] = baseTime++;
+            }
+            if (sample) {
+                const sampleNum = parseFloat(sample);
+                if (!isNaN(sampleNum)) {
+                    combinationsInput.value = formatNumberWithCommas(sampleNum);
+                } else {
+                    combinationsInput.value = sample;
+                }
+                updateInputStyle(1, false);
+                inputTimestamps[1] = baseTime++;
+            }
+            if (collisionPct) {
+                collisionPercentInput.value = collisionPct;
+                updateInputStyle(2, false);
+                inputTimestamps[2] = baseTime++;
+            }
+            
+            updatingFromURL = false;
+        }
+
+        function calculate() {
+            if (isCalculating) return;
+            isCalculating = true;
+            
+            clearError();
+            
+            const hexLength = hexLengthInput.value ? parseFloat(hexLengthInput.value) : null;
+            const numSamples = combinationsInput.value ? parseFloat(parseNumberFromCommas(combinationsInput.value)) : null;
+            const collisionPercent = collisionPercentInput.value ? parseFloat(collisionPercentInput.value) : null;
+
+            const values = [hexLength, numSamples, collisionPercent];
+            const provided = values.map((v, i) => ({ value: v, index: i })).filter(item => item.value !== null);
+            
+            if (provided.length === 0) {
+                // When all values are cleared, set collision percentage to 0.0001%
+                collisionPercentInput.value = '0.0001';
+                updateInputStyle(2, false);
+                inputTimestamps[2] = Date.now();
+                // Continue to show chart with this single value
+                // Don't return - fall through to provided.length === 1 logic
+            }
+
+            // Re-check provided values after potentially setting collision percentage
+            const hexLengthAfter = hexLengthInput.value ? parseFloat(hexLengthInput.value) : null;
+            const numSamplesAfter = combinationsInput.value ? parseFloat(parseNumberFromCommas(combinationsInput.value)) : null;
+            const collisionPercentAfter = collisionPercentInput.value ? parseFloat(collisionPercentInput.value) : null;
+            const valuesAfter = [hexLengthAfter, numSamplesAfter, collisionPercentAfter];
+            const providedAfter = valuesAfter.map((v, i) => ({ value: v, index: i })).filter(item => item.value !== null);
+
+            if (providedAfter.length === 1) {
+                // Show chart with the relationship between the other two values
+                resultDiv.style.display = 'none';
+                
+                // Clear any computed values
+                inputs.forEach((input, index) => {
+                    if (computedInputs.has(index)) {
+                        input.value = '';
+                        updateInputStyle(index, false);
+                        inputTimestamps[index] = null;
+                    }
+                });
+                
+                const singleIndex = providedAfter[0].index;
+                const singleValue = providedAfter[0].value;
+                
+                try {
+                    if (singleIndex === 0) {
+                        // Only hex length provided - show samples vs collision percentage
+                        const L = singleValue;
+                        if (L <= 0 || L > 100) {
+                            showError('Hex length must be between 1 and 100');
+                            isCalculating = false;
+                            return;
+                        }
+                        const N = Math.pow(16, L);
+                        
+                        // Generate data: vary number of samples, calculate collision percentage
+                        const xData = [];
+                        const yData = [];
+                        const maxSamples = Math.min(1000000, Math.sqrt(N) * 3); // Reasonable range
+                        const step = Math.max(1, Math.floor(maxSamples / 200));
+                        
+                        for (let n = 100; n <= maxSamples; n += step) {
+                            const P = 1 - Math.exp(-Math.pow(n, 2) / (2 * N));
+                            xData.push(n);
+                            yData.push(P * 100);
+                        }
+                        
+                        createChart('Number of Samples', 'Collision Percentage (%)', xData, yData, null, null);
+                    } else if (singleIndex === 1) {
+                        // Only number of samples provided - show hex length vs collision percentage
+                        const n = singleValue;
+                        if (n <= 0) {
+                            showError('Number of samples must be positive');
+                            isCalculating = false;
+                            return;
+                        }
+                        
+                        // Generate data: vary hex length, calculate collision percentage
+                        const xData = [];
+                        const yData = [];
+                        
+                        for (let L = 1; L <= 16; L += 0.1) {
+                            const N = Math.pow(16, L);
+                            const P = 1 - Math.exp(-Math.pow(n, 2) / (2 * N));
+                            xData.push(parseFloat(L.toFixed(1)));
+                            yData.push(P * 100);
+                        }
+                        
+                        createChart('Hex Length (characters)', 'Collision Percentage (%)', xData, yData, null, null);
+                    } else if (singleIndex === 2) {
+                        // Only collision percentage provided - show hex length vs number of samples
+                        const P = singleValue / 100;
+                        if (P <= 0 || P >= 1) {
+                            showError('Collision percentage must be between 0 and 100');
+                            isCalculating = false;
+                            return;
+                        }
+                        
+                        // Generate data: vary hex length, calculate number of samples
+                        const xData = [];
+                        const yData = [];
+                        
+                        for (let L = 1; L <= 16; L += 0.1) {
+                            const N = Math.pow(16, L);
+                            const n = Math.sqrt(-2 * N * Math.log(1 - P));
+                            xData.push(parseFloat(L.toFixed(1)));
+                            yData.push(n);
+                        }
+                        
+                        createChart('Hex Length (characters)', 'Number of Samples', xData, yData, null, null);
+                    }
+                } catch (error) {
+                    showError('Chart generation error: ' + error.message);
+                }
+                
+                isCalculating = false;
+                updateURL();
+                return;
+            }
+
+            // Determine which two inputs to use for calculation
+            let input1Index, input2Index, calculateIndex;
+            
+            if (provided.length === 2) {
+                // Use the two provided inputs
+                input1Index = provided[0].index;
+                input2Index = provided[1].index;
+                calculateIndex = [0, 1, 2].find(i => i !== input1Index && i !== input2Index);
+            } else {
+                // All three provided - use the two most recent (by timestamp) to calculate the oldest
+                // This "bumps out" the oldest value
+                const inputTimes = provided.map(item => ({
+                    index: item.index,
+                    timestamp: inputTimestamps[item.index],
+                    isComputed: computedInputs.has(item.index)
+                })).sort((a, b) => {
+                    // Sort by timestamp: most recent first (highest timestamp)
+                    // Null timestamps (never edited) are treated as oldest (0)
+                    const aTime = a.timestamp || 0;
+                    const bTime = b.timestamp || 0;
+                    
+                    if (aTime !== bTime) {
+                        return bTime - aTime; // Most recent first
+                    }
+                    // If same timestamp, prefer user input over computed
+                    if (a.isComputed !== b.isComputed) {
+                        return a.isComputed ? 1 : -1; // Non-computed first
+                    }
+                    return 0;
+                });
+                
+                // The two most recent inputs are used for calculation
+                input1Index = inputTimes[0].index;
+                input2Index = inputTimes[1].index;
+                calculateIndex = inputTimes[2].index; // The oldest one gets recalculated
+            }
+
+            let result = null;
+            let resultType = '';
+
+            try {
+                if (calculateIndex === 0) {
+                    // Calculate hex length from number of samples and collision percentage
+                    const numSamplesVal = values[1];
+                    const collisionPercentVal = values[2];
+                    
+                    if (numSamplesVal === null || numSamplesVal <= 0) {
+                        showError('Number of samples must be positive');
+                        isCalculating = false;
+                        return;
+                    }
+                    if (collisionPercentVal === null) {
+                        showError('Need collision percentage to calculate hex length');
+                        isCalculating = false;
+                        return;
+                    }
+                    const P = collisionPercentVal / 100;
+                    if (P <= 0 || P >= 1) {
+                        showError('Collision percentage must be between 0 and 100');
+                        isCalculating = false;
+                        return;
+                    }
+                    const N = Math.pow(numSamplesVal, 2) / (-2 * Math.log(1 - P));
+                    result = Math.log(N) / Math.log(16);
+                    resultType = 'hex length';
+                    // Round up to ceiling integer value
+                    const roundedResult = Math.ceil(result);
+                    hexLengthInput.value = roundedResult;
+                    updateInputStyle(0, true);
+                    // Don't update timestamp for calculated values - they remain as computed
+                    resultValue.textContent = roundedResult + ' characters';
+                    resultLabel.textContent = `(Total possible values: ${Math.floor(N).toLocaleString()})`;
+                } else if (calculateIndex === 1) {
+                    // Calculate number of samples from hex length and collision percentage
+                    const hexLengthVal = values[0];
+                    const collisionPercentVal = values[2];
+                    
+                    if (hexLengthVal === null || hexLengthVal <= 0 || hexLengthVal > 100) {
+                        showError('Hex length must be between 1 and 100');
+                        isCalculating = false;
+                        return;
+                    }
+                    if (collisionPercentVal === null) {
+                        showError('Need collision percentage to calculate number of samples');
+                        isCalculating = false;
+                        return;
+                    }
+                    const P = collisionPercentVal / 100;
+                    if (P <= 0 || P >= 1) {
+                        showError('Collision percentage must be between 0 and 100');
+                        isCalculating = false;
+                        return;
+                    }
+                    const N = Math.pow(16, hexLengthVal);
+                    // P ≈ 1 - e^(-n²/(2×N))
+                    // Solving for n: n ≈ sqrt(-2×N×ln(1-P))
+                    result = Math.sqrt(-2 * N * Math.log(1 - P));
+                    resultType = 'samples';
+                    // Round up
+                    const roundedResult = Math.ceil(result);
+                    combinationsInput.value = formatNumberWithCommas(roundedResult);
+                    updateInputStyle(1, true);
+                    // Don't update timestamp for calculated values - they remain as computed
+                    resultValue.textContent = roundedResult.toLocaleString();
+                    resultLabel.textContent = `samples needed (Total possible: ${N.toLocaleString()})`;
+                } else if (calculateIndex === 2) {
+                    // Calculate collision percentage from hex length and number of samples
+                    const hexLengthVal = values[0];
+                    const numSamplesVal = values[1];
+                    
+                    if (hexLengthVal === null || hexLengthVal <= 0 || hexLengthVal > 100) {
+                        showError('Hex length must be between 1 and 100');
+                        isCalculating = false;
+                        return;
+                    }
+                    if (numSamplesVal === null || numSamplesVal <= 0) {
+                        showError('Number of samples must be positive');
+                        isCalculating = false;
+                        return;
+                    }
+                    const N = Math.pow(16, hexLengthVal);
+                    // P ≈ 1 - e^(-n²/(2×N))
+                    const P = 1 - Math.exp(-Math.pow(numSamplesVal, 2) / (2 * N));
+                    result = P * 100;
+                    resultType = 'collision percentage';
+                    // Round up to 2 decimal places
+                    const roundedResult = Math.ceil(result * 100) / 100;
+                    collisionPercentInput.value = roundedResult.toFixed(2);
+                    updateInputStyle(2, true);
+                    // Don't update timestamp for calculated values - they remain as computed
+                    resultValue.textContent = roundedResult.toFixed(2) + '%';
+                    resultLabel.textContent = `collision probability (Total possible: ${N.toLocaleString()})`;
+                }
+
+                if (result !== null) {
+                    resultDiv.style.display = 'block';
+                    lastCalculated = resultType;
+                    destroyChart();
+                }
+            } catch (error) {
+                showError('Calculation error: ' + error.message);
+            }
+            
+            updateURL();
+            isCalculating = false;
+        }
+
+        // Add event listeners
+        inputs.forEach((input, index) => {
+            input.addEventListener('input', () => {
+                // Format number of samples input with commas
+                if (index === 1 && input.value !== '') {
+                    // Remove all non-digit characters
+                    const numericValue = input.value.replace(/[^\d]/g, '');
+                    if (numericValue !== '') {
+                        const cursorPos = input.selectionStart;
+                        const oldValue = input.value;
+                        const formatted = formatNumberWithCommas(parseInt(numericValue, 10));
+                        // Only update if different to avoid cursor jumping
+                        if (oldValue !== formatted) {
+                            input.value = formatted;
+                            // Calculate new cursor position based on how many digits were before cursor
+                            const digitsBeforeCursor = oldValue.substring(0, cursorPos).replace(/[^\d]/g, '').length;
+                            const commasBeforeCursor = oldValue.substring(0, cursorPos).replace(/[^,]/g, '').length;
+                            // Find position in new string with same number of digits before it
+                            let newPos = 0;
+                            let digitsCount = 0;
+                            for (let i = 0; i < formatted.length; i++) {
+                                if (formatted[i] !== ',') {
+                                    digitsCount++;
+                                    if (digitsCount > digitsBeforeCursor) {
+                                        newPos = i;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (newPos === 0 && digitsCount === digitsBeforeCursor) {
+                                newPos = formatted.length;
+                            }
+                            input.setSelectionRange(newPos, newPos);
+                        }
+                    }
+                }
+                
+                // If input is empty, don't mark as user input or update timestamp
+                if (input.value === '' || (index === 1 && input.value.replace(/[^\d]/g, '') === '')) {
+                    updateInputStyle(index, false);
+                    inputTimestamps[index] = null;
+                    
+                    // Count user inputs (non-empty and not computed) after clearing this one
+                    const userInputsAfter = inputs.filter((inp, idx) => {
+                        if (idx === 1) {
+                            return inp.value.replace(/[^\d]/g, '') !== '' && !computedInputs.has(idx);
+                        }
+                        return inp.value !== '' && !computedInputs.has(idx);
+                    }).length;
+                    
+                    // If we're going from 2 user inputs + 1 computed to 1 user input,
+                    // clear all computed values before calculating
+                    if (userInputsAfter === 1 && computedInputs.size > 0) {
+                        inputs.forEach((inp, idx) => {
+                            if (computedInputs.has(idx)) {
+                                inp.value = '';
+                                updateInputStyle(idx, false);
+                                inputTimestamps[idx] = null;
+                            }
+                        });
+                    }
+                } else {
+                    // Mark this as a user input (not computed)
+                    updateInputStyle(index, false);
+                    inputTimestamps[index] = Date.now();
+                }
+                
+                // Update the last modified tracking
+                // Move this input to the front of lastModified
+                if (lastModified[0] !== index) {
+                    lastModified[1] = lastModified[0];
+                    lastModified[0] = index;
+                } else {
+                    // Already the most recent, just update the second
+                    if (lastModified[1] !== index) {
+                        lastModified[1] = index;
+                    }
+                }
+                
+                calculate();
+            });
+            
+            // Auto-select text on focus for easy overwriting
+            input.addEventListener('focus', (e) => {
+                e.target.select();
+            });
+        });
+
+        // Initialize all inputs as user-input style
+        inputs.forEach((input, index) => {
+            updateInputStyle(index, false);
+        });
+        
+        // Read URL parameters on page load
+        readURLParams();
+        
+        // Initial calculation
+        calculate();
+    </script>
+</body>
+</html>
+
